@@ -8,3 +8,5 @@ __pycache__/
 !.env.example
 reports/*.json
 .DS_Store
+
+opencode.json

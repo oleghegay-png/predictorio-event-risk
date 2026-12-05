@@ -384,4 +384,3 @@ def test_future_event_session_is_pending_when_prices_end_before_it():
     assert all(
         row["has_pending_outcomes"] is True for row in result["portfolio_summary"]
     )
-
