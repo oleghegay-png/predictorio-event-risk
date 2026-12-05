@@ -1,0 +1,2 @@
+event_id,event_type,subject_ticker,affected_tickers,benchmark_ticker,first_public_at,source_published_at,source_url,source_title,source_quote,source_id,source_kind
+EXAMPLE-001,technology_workforce_reduction,META,META;GOOGL;MSFT,XLK,2024-11-14T16:30:00-05:00,2024-11-14T16:30:00-05:00,fixture://EXAMPLE-001,Synthetic example event (not real evidence),"SYNTHETIC FIXTURE ONLY; replace this row before any real run",fixture:EXAMPLE-001,synthetic_fixture
