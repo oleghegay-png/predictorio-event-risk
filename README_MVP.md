@@ -153,3 +153,33 @@ Portfolio summaries report `complete_weight`, `pending_weight` and `missing_weig
 ## Project guardrails
 
 See [AGENTS.md](AGENTS.md) and [PROJECT_SCOPE.md](PROJECT_SCOPE.md). No `.env` is needed for this deterministic slice; never commit API keys or tokens.
+
+## Experimental AI report explanation
+
+An optional, **experimental** layer that explains an existing deterministic report in plain language.
+It is not the Research Agent, not event discovery, not independent source verification and not a
+validated forecasting system. It never changes engine figures and is off by default.
+
+```bash
+python -m predictorio.demo
+python -m predictorio.explain --report reports/demo_event_study.json --provider mock   # offline, deterministic
+python -m predictorio.cli run ... --explain --llm-provider mock                        # same, from the CLI
+```
+
+- Output is a separate file, `<report>.explanation.json`; the engine result is never overwritten.
+- Only an allowlist of aggregate fields (time semantics, counts, ticker and portfolio aggregate CAR
+  statistics, statuses, limitations) is given to a provider. No sources, quotes, prices, CSV contents,
+  holdings or weights.
+- A provider never writes the explanation and cannot choose which facts appear. Python builds a registry
+  of every figure in the engine report (ticker and portfolio CARs, counts, shares, ...), each with an
+  unambiguous ID (scope, ticker or event id, window, metric). A provider may only return an ordered list of
+  those IDs. Python accepts it only as an exact permutation of the registry (nothing missing, duplicated or
+  unknown, no extra fields); otherwise it uses the canonical order and records the fallback in the artifact.
+- Every fact is rendered exactly once from fixed templates using the report's own values, and every engine
+  limitation is included verbatim. The artifact carries coverage metadata (eligible, rendered, omitted and
+  duplicate facts). Reports with an unsupported status, oversized text, or no facts are refused, never
+  truncated. No lexical screening of free text is used.
+- `--llm-provider gemini` uses the Gemini Interactions API with `store=False` and
+  `automatic_continuation=False`. It needs `pip install -e ".[gemini]"`, `GEMINI_API_KEY` and
+  `PREDICTORIO_GEMINI_MODEL`, and fails closed otherwise. These settings do not guarantee the absence of
+  provider-side processing or logging. Live Gemini output has not been verified in this repository's tests.

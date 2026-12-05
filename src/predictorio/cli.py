@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -43,13 +44,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--output", default="reports/event-study.json")
     run.add_argument("--min-estimation-observations", type=int, default=180)
+    run.add_argument(
+        "--explain",
+        action="store_true",
+        help="EXPERIMENTAL: also write a separate AI report-explanation JSON (off by default)",
+    )
+    run.add_argument(
+        "--llm-provider",
+        choices=("mock", "gemini"),
+        default=None,
+        help="explanation provider, only with --explain (default: mock; gemini needs GEMINI_API_KEY and PREDICTORIO_GEMINI_MODEL)",
+    )
+    run.add_argument(
+        "--explain-output",
+        default=None,
+        help="explanation JSON path, only with --explain (default: <output>.explanation.json)",
+    )
     return parser
 
 
 def main() -> None:
-    args = build_parser().parse_args()
+    parser = build_parser()
+    args = parser.parse_args()
     if args.command != "run":
         raise SystemExit("unknown command")
+
+    if not args.explain and (args.llm_provider is not None or args.explain_output is not None):
+        parser.error("--llm-provider and --explain-output require --explain")
 
     prices = read_prices_csv(args.prices)
     all_events = read_events_csv(args.events)
@@ -91,6 +112,36 @@ def main() -> None:
     for limitation in result["limitations"]:
         print(f"  - {limitation}")
     print("Status: exploratory_only; verdicts remain inconclusive.")
+
+    if args.explain:
+        _explain(args, output)
+
+
+def _explain(args: argparse.Namespace, output: Path) -> None:
+    # Imported lazily so the default path never loads (or needs credentials for) the explanation layer.
+    import hashlib
+
+    from .explain import ExplainError, default_artifact_path, explain_report, make_provider, write_artifact
+    from .explain.__main__ import print_summary
+
+    provider_name = args.llm_provider or "mock"
+    try:
+        # Re-read the file just written so the explanation is bound to the exact engine bytes.
+        raw = output.read_bytes()
+        provider = make_provider(provider_name)
+        artifact = explain_report(
+            json.loads(raw),
+            provider,
+            report_sha256=hashlib.sha256(raw).hexdigest(),
+            report_path=str(output),
+        )
+        target = Path(args.explain_output) if args.explain_output else default_artifact_path(output)
+        written = write_artifact(artifact, target, engine_output=output)
+    except ExplainError as exc:
+        print(f"Explanation failed: {exc}", file=sys.stderr)
+        print(f"The deterministic engine result was written and is unchanged: {output}", file=sys.stderr)
+        raise SystemExit(3) from exc
+    print_summary(artifact, written)
 
 
 if __name__ == "__main__":
