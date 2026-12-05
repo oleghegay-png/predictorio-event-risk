@@ -47,3 +47,37 @@ US-listed technology-company workforce-reduction announcements. This is a demo c
 - Placeholder source URLs or quotes are rejected unless `source_kind=synthetic_fixture`.
 - MVP results remain labelled `exploratory_only`; every verdict is `inconclusive` until dependence-aware inference, sensitivity testing, point-in-time source coverage and survivorship checks are implemented.
 - Synthetic fixtures are visibly labelled and never presented as historical market evidence.
+
+## Research Agent addendum
+
+Status: scope addendum approved ahead of implementation. Design baseline: `RESEARCH_AGENT_ARCHITECTURE.md` (v4.1). Nothing described here is implemented yet.
+
+The research agent is a bounded, single-agent layer **around** the existing deterministic engine. It records source-backed event evidence and feeds validated events into the unchanged event study. The product remains a retrospective pooled event study; the engine, `EventRecord`, `Claim`, loaders and point-in-time rules are not changed.
+
+### In scope
+- A retrospective workflow that accepts user-supplied evidence with exactly one confirmation tier per event: `primary_source_verified` (verification scope `consistency_only`) or `human_attested`.
+- Strict Python validation of timestamps, timezone awareness, exact quotes (verbatim after Unicode NFC normalization, no fuzzy matching), URLs, event timing and cutoffs. LLM output is a proposal and is never trusted.
+- Treating all retrieved source content as untrusted data (prompt-injection controls).
+- **Auditable** local run bundles that record evidence metadata, hashes, exact quotes, minimal excerpts, validation results, configuration, engine inputs and outputs, and the final report.
+- An optional You.com live-discovery adapter that only produces `UNVERIFIED_CANDIDATE` records. The core retrospective workflow, demo and tests do not require You.com.
+- Gemini and Mock LLM providers, used for proposals and explanation only. Gemini requests are stateless, single-shot and self-contained.
+
+### Labelling and attestation rules
+- Runs containing any human-attested event are labelled **CONDITIONAL**. A human attestation is a user assumption, not independent verification.
+- Runs whose included events are all `primary_source_verified` are labelled `PRIMARY_SOURCE_CONSISTENCY_CHECKED`. This is not a statement of source authenticity: the agent checks the internal consistency of a user-supplied record and does not authenticate the document, verify the URL or establish first disclosure.
+- Every human-attested event states whether its source is the original disclosure. A later report is rejected as the event source. A news article's timestamp alone never establishes first public disclosure.
+- Results remain `exploratory_only` and every verdict remains `inconclusive`.
+
+### Content, inputs and run bundles
+- No full source text is stored by default. Full-text storage is a per-run opt-in that requires a rights note, which is the user's attestation and not proof of authorization.
+- You.com Search Content (highlights, snippets, descriptions) is never retained in run bundles. Only necessary metadata, URLs, attribution and hashes are kept.
+- Price and portfolio CSVs are not copied by default; hashes and limited metadata are recorded. Copying is a per-run opt-in. Synthetic demo inputs may always be stored.
+- No cross-run content corpus, cache or index.
+- A default run bundle is auditable but **not self-contained**. Replay and quote re-verification require the user to re-supply the original price and portfolio CSVs and source files unless copies were explicitly stored.
+- The full deterministic `engine/result.json` is kept in the default bundle as an essential audit artifact. It **may reveal portfolio tickers, portfolio weights and price-derived values**, which may be subject to the input data provider's licensing terms. The user decides whether a bundle may be retained or shared.
+- Where the platform supports it, bundle directories are created with mode `0700` and bundle files with mode `0600`. On platforms where these permissions cannot be applied, the agent degrades gracefully, does not fail silently, and tells the user that restrictive permissions could not be applied.
+- Bundle writing and `verify_bundle` use no-follow, directory-descriptor traversal where the platform supports it: a symlink inside the bundle tree is a failure and is never written or read through. The configured runs root is trusted and may intentionally be a symlink. Where this protection cannot be established, the agent records that it is unavailable, warns the user, and makes no symlink-safety claim.
+- Users are warned to inspect a bundle before sharing it.
+
+### Boundaries unchanged
+Retrospective pooled event study with a run-level `knowledge_as_of`; no per-event `decision_as_of`; no point-in-time event universes or historical analogue selection; no causal claims; no trading, orders or recommendations; no price-data provider (prices stay user-supplied CSV); no database; no multi-agent orchestration; no multi-source corroboration chains; no mandatory sponsor integration.
